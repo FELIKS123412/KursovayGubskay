@@ -91,7 +91,7 @@ typedef struct {
 
 ### Блок-схема алгоритма (КТ2)
 
-![Блок-схема КТ2](Kursach_KT2_AlgSchema.svg)
+![Блок-схема КТ2](Kursach_KT2_AlgSchema.png)
 
 ---
 
