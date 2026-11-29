@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <mxfile host="app.diagrams.net" agent="Mozilla/5.0" version="24.7.17" type="device">
   <diagram id="flowchart" name="Страница-1">
-    <mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1485" pageHeight="1210" math="0" shadow="0">
+    <mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1495" pageHeight="1210" math="0" shadow="0">
       <root>
         <mxCell id="0"/>
         <mxCell id="1" parent="0"/>
@@ -56,11 +56,11 @@
         <mxCell id="no_d" value="Вывести сообщение&lt;br&gt;о нехватке данных" style="shape=parallelogram;perimeter=parallelogramPerimeter;fixedSize=1;size=18;whiteSpace=wrap;html=1;strokeColor=#000000;strokeWidth=1.5;fillColor=#ffffff;fontFamily=Arial;fontSize=13;fontColor=#000000;" vertex="1" parent="1">
           <mxGeometry x="505" y="812" width="235" height="54" as="geometry"/>
         </mxCell>
-        <mxCell id="p1" value="Проход 1 (i = 0..len-1): при i &lt; k&lt;br&gt;пропуск; иначе /0, ln&lt;=0, NaN&lt;br&gt;и расчет Q[i] = ln(X[i]/X[i-k])" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#000000;strokeWidth=1.5;fillColor=#ffffff;fontFamily=Arial;fontSize=13;fontColor=#000000;" vertex="1" parent="1">
-          <mxGeometry x="780" y="692" width="275" height="80" as="geometry"/>
+        <mxCell id="p1" value="Проход 1: f(X[i], X[i-k]) -&gt; Q&lt;br&gt;при i &lt; k пропуск; проверка /0,&lt;br&gt;ln&lt;=0, NaN; Q[i] = ln(X[i]/X[i-k])" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#000000;strokeWidth=1.5;fillColor=#ffffff;fontFamily=Arial;fontSize=13;fontColor=#000000;" vertex="1" parent="1">
+          <mxGeometry x="775" y="689" width="280" height="86" as="geometry"/>
         </mxCell>
-        <mxCell id="p2" value="Проход 2: Q[i]&gt;Q[i-1] &amp;&amp; Q[i]&gt;Q[i+1]&lt;br&gt;(локальная аномалия) и поиск&lt;br&gt;инцидентов (большинство &gt;= 2 из 3)" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#000000;strokeWidth=1.5;fillColor=#ffffff;fontFamily=Arial;fontSize=13;fontColor=#000000;" vertex="1" parent="1">
-          <mxGeometry x="1110" y="692" width="275" height="80" as="geometry"/>
+        <mxCell id="p2" value="CONTROL: Q[i]&gt;Q[i-1] &amp;&amp; Q[i]&gt;Q[i+1]&lt;br&gt;STATE: НОРМА / АНОМАЛИЯ / ОШИБКА&lt;br&gt;Инциденты: большинство (&gt;= 2 из 3)" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#000000;strokeWidth=1.5;fillColor=#ffffff;fontFamily=Arial;fontSize=13;fontColor=#000000;" vertex="1" parent="1">
+          <mxGeometry x="1100" y="689" width="295" height="86" as="geometry"/>
         </mxCell>
         <mxCell id="out4" value="Вывести таблицы узлов, сводку,&lt;br&gt;ошибки и журнал инцидентов" style="shape=parallelogram;perimeter=parallelogramPerimeter;fixedSize=1;size=18;whiteSpace=wrap;html=1;strokeColor=#000000;strokeWidth=1.5;fillColor=#ffffff;fontFamily=Arial;fontSize=13;fontColor=#000000;" vertex="1" parent="1">
           <mxGeometry x="1115" y="812" width="265" height="54" as="geometry"/>
@@ -104,8 +104,8 @@
         <mxCell id="e_act1_menu_7" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;strokeColor=#000000;strokeWidth=1.5;endArrow=classic;endFill=1;fontFamily=Arial;fontSize=12;fontColor=#000000;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="act1" target="menu">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="1440" y="434"/>
-              <mxPoint x="1440" y="235"/>
+              <mxPoint x="1450" y="434"/>
+              <mxPoint x="1450" y="235"/>
             </Array>
           </mxGeometry>
         </mxCell>
@@ -121,8 +121,8 @@
         <mxCell id="e_act2b_menu_11" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;strokeColor=#000000;strokeWidth=1.5;endArrow=classic;endFill=1;fontFamily=Arial;fontSize=12;fontColor=#000000;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="act2b" target="menu">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="1440" y="532"/>
-              <mxPoint x="1440" y="235"/>
+              <mxPoint x="1450" y="532"/>
+              <mxPoint x="1450" y="235"/>
             </Array>
           </mxGeometry>
         </mxCell>
@@ -138,8 +138,8 @@
         <mxCell id="e_act3b_menu_15" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;strokeColor=#000000;strokeWidth=1.5;endArrow=classic;endFill=1;fontFamily=Arial;fontSize=12;fontColor=#000000;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="act3b" target="menu">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="1440" y="630"/>
-              <mxPoint x="1440" y="235"/>
+              <mxPoint x="1450" y="630"/>
+              <mxPoint x="1450" y="235"/>
             </Array>
           </mxGeometry>
         </mxCell>
@@ -156,8 +156,8 @@
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
               <mxPoint x="622" y="892"/>
-              <mxPoint x="1440" y="892"/>
-              <mxPoint x="1440" y="235"/>
+              <mxPoint x="1450" y="892"/>
+              <mxPoint x="1450" y="235"/>
             </Array>
           </mxGeometry>
         </mxCell>
@@ -173,8 +173,8 @@
         <mxCell id="e_out4_menu_23" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;strokeColor=#000000;strokeWidth=1.5;endArrow=classic;endFill=1;fontFamily=Arial;fontSize=12;fontColor=#000000;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="out4" target="menu">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="1440" y="839"/>
-              <mxPoint x="1440" y="235"/>
+              <mxPoint x="1450" y="839"/>
+              <mxPoint x="1450" y="235"/>
             </Array>
           </mxGeometry>
         </mxCell>
@@ -187,8 +187,8 @@
         <mxCell id="e_act5_menu_26" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;strokeColor=#000000;strokeWidth=1.5;endArrow=classic;endFill=1;fontFamily=Arial;fontSize=12;fontColor=#000000;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="act5" target="menu">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="1440" y="952"/>
-              <mxPoint x="1440" y="235"/>
+              <mxPoint x="1450" y="952"/>
+              <mxPoint x="1450" y="235"/>
             </Array>
           </mxGeometry>
         </mxCell>
@@ -201,8 +201,8 @@
         <mxCell id="e_act6_menu_29" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;strokeColor=#000000;strokeWidth=1.5;endArrow=classic;endFill=1;fontFamily=Arial;fontSize=12;fontColor=#000000;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="act6" target="menu">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="1440" y="1050"/>
-              <mxPoint x="1440" y="235"/>
+              <mxPoint x="1450" y="1050"/>
+              <mxPoint x="1450" y="235"/>
             </Array>
           </mxGeometry>
         </mxCell>
@@ -212,8 +212,8 @@
         <mxCell id="e_inv_menu_31" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;strokeColor=#000000;strokeWidth=1.5;endArrow=classic;endFill=1;fontFamily=Arial;fontSize=12;fontColor=#000000;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="inv" target="menu">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="1440" y="1149"/>
-              <mxPoint x="1440" y="235"/>
+              <mxPoint x="1450" y="1149"/>
+              <mxPoint x="1450" y="235"/>
             </Array>
           </mxGeometry>
         </mxCell>
