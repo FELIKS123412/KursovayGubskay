@@ -91,9 +91,8 @@ void init_nodes(NodeSeries nodes[NODE_COUNT]);
 /* Загружает 17 замеров варианта 9 в nodes; возвращает число отсчетов (5). */
 int fill_variant_preset(NodeSeries nodes[NODE_COUNT]);
 
-/* Добавляет замер отсчета tick для трех узлов; возвращает 1 при успехе, иначе 0. */
-int record_telemetry_tick(NodeSeries nodes[NODE_COUNT], int tick,
-    float v_dsk, float v_net, float v_api);
+/* Считывает число отсчетов и тройки DSK NET API в nodes; возвращает 1 (ок), 0 (ошибка), -1 (EOF). */
+int read_manual_series(NodeSeries nodes[NODE_COUNT], int* out_max_tick);
 
 /* Проверяет шаг candidate с учетом длин рядов; возвращает код STEP_*. */
 int validate_step_k(int candidate, const NodeSeries nodes[NODE_COUNT], int has_data);
@@ -117,9 +116,9 @@ int majority_rule(int dsk_st, int net_st, int api_st);
 int detect_incidents(const NodeSeries nodes[NODE_COUNT], int max_tick,
     Incident log_buf[]);
 
-/* Запускает анализ по всем узлам и заполняет *out_inc_total и *out_err_total. */
-void run_analysis(NodeSeries nodes[NODE_COUNT], int max_tick, int step_k,
-    Incident log_buf[], int* out_inc_total, int* out_err_total);
+/* Выполняет полный расчет анализа по всем узлам, заполняет *out_inc_total и печатает отчет. */
+void analyze_and_report(NodeSeries nodes[NODE_COUNT], int max_tick,
+    int step_k, Incident log_buf[], int* out_inc_total);
 
 /* Возвращает текстовое название статуса NODE_*; принимает код статуса st. */
 const char* status_caption(int st);
@@ -139,27 +138,20 @@ void render_node_table(const NodeSeries* series, int step_k);
 /* Печатает журнал инцидентов log_buf длины inc_total в табличном виде. */
 void render_incident_table(const Incident log_buf[], int inc_total);
 
-/* Выводит полный отчет анализа (таблицы узлов, сводку по отсчетам, ошибки, журнал). */
-void render_analysis_report(const NodeSeries nodes[NODE_COUNT], int max_tick,
-    int step_k, const Incident log_buf[], int inc_total, int err_total);
-
 /*
  * Назначение: точка входа, интерактивное меню настройки режима и запуска анализа.
  * Возврат: 0 при нормальном завершении программы.
  */
 int main(void) {
     NodeSeries nodes[NODE_COUNT];       /* ряды измерений узлов */
-    NodeSeries draft[NODE_COUNT];       /* временный буфер ручного ввода */
     Incident incident_log[INCIDENT_CAP]; /* журнал инцидентов */
     int source = SRC_EMPTY;             /* текущий источник данных */
     int max_tick = 0;                   /* число отсчетов */
     int step_k = INITIAL_STEP_K;        /* шаг сравнения k */
     int analyzed = 0;                   /* флаг выполненного расчета */
     int inc_total = 0;                  /* число найденных инцидентов */
-    int err_total = 0;                  /* число ошибок вычисления */
     int cmd = CMD_INVALID;              /* выбранный пункт меню */
-    int scan_rc, idx, new_k, k_status, count, input_ok;
-    float v_dsk, v_net, v_api;
+    int scan_rc, new_k, k_status, new_ticks, read_rc;
 
     setlocale(LC_CTYPE, "RUS");
     init_nodes(nodes);
@@ -219,35 +211,14 @@ int main(void) {
             break;
 
         case CMD_MANUAL_INPUT:
-            printf("\nВведите число отсчетов (1..%d): ", SERIES_CAP);
-            if (scanf("%d", &count) != 1 || count < 1 || count > SERIES_CAP) {
-                clear_stdin_line();
-                printf("[!] Ошибка: нужно целое число от 1 до %d.\n\n", SERIES_CAP);
-                break;
-            }
-            init_nodes(draft);
-            idx = 0;
-            input_ok = 1;
-            while (idx < count) {
-                printf("  Отсчет #%d -> введите DSK NET API через пробел: ", idx + 1);
-                scan_rc = scanf("%f %f %f", &v_dsk, &v_net, &v_api);
-                if (scan_rc == EOF) {
-                    puts("\n[!] Ввод прерван (конец потока).\n");
-                    input_ok = 0;
-                    break;
-                }
-                if (scan_rc != 3 || !record_telemetry_tick(draft, idx + 1, v_dsk, v_net, v_api)) {
-                    clear_stdin_line();
-                    puts("  [!] Некорректный формат. Повторите ввод трех чисел.");
-                    continue;
-                }
-                idx++;
-            }
-            if (input_ok) {
-                for (idx = 0; idx < NODE_COUNT; idx++) {
-                    nodes[idx] = draft[idx];
-                }
-                max_tick = count;
+            printf("\nВведите число отсчетов (1..%d) и затем тройки (DSK NET API): ", SERIES_CAP);
+            read_rc = read_manual_series(nodes, &new_ticks);
+            if (read_rc == -1) {
+                puts("\n[!] Ввод прерван (достигнут конец потока).\n");
+            } else if (read_rc == 0) {
+                printf("[!] Ошибка ввода: укажите отсчетов 1..%d и по 3 числа на отсчет.\n\n", SERIES_CAP);
+            } else {
+                max_tick = new_ticks;
                 source = SRC_MANUAL;
                 analyzed = 0;
                 printf("\n[OK] Принято отсчетов с клавиатуры: %d.\n", max_tick);
@@ -260,9 +231,8 @@ int main(void) {
                 puts("\n[!] Сначала загрузите набор [2] или введите данные [3].\n");
                 break;
             }
-            run_analysis(nodes, max_tick, step_k, incident_log, &inc_total, &err_total);
+            analyze_and_report(nodes, max_tick, step_k, incident_log, &inc_total);
             analyzed = 1;
-            render_analysis_report(nodes, max_tick, step_k, incident_log, inc_total, err_total);
             break;
 
         case CMD_SHOW_INCIDENTS:
@@ -359,32 +329,49 @@ int fill_variant_preset(NodeSeries nodes[NODE_COUNT]) {
 }
 
 /*
- * Назначение: проверка и добавление одного отсчета tick для всех трех узлов.
- * Параметры: nodes - массив рядов; tick - номер отсчета; v_dsk, v_net, v_api - замеры.
- * Возврат: 1 при успешном добавлении, 0 при ошибке границ или NaN/Inf.
+ * Назначение: считывание числа отсчетов и троек значений DSK NET API из потока ввода.
+ * Параметры: nodes - массив рядов для заполнения; out_max_tick - указатель числа отсчетов.
+ * Возврат: 1 при успешном вводе, 0 при ошибке формата/диапазона, -1 при EOF.
  */
-int record_telemetry_tick(NodeSeries nodes[NODE_COUNT], int tick,
-    float v_dsk, float v_net, float v_api) {
-    float vals[NODE_COUNT];
-    int i;
+int read_manual_series(NodeSeries nodes[NODE_COUNT], int* out_max_tick) {
+    NodeSeries draft[NODE_COUNT];
+    int count, idx, scan_rc;
+    float v_dsk, v_net, v_api;
 
-    if (tick < 1) {
+    scan_rc = scanf("%d", &count);
+    if (scan_rc == EOF) {
+        return -1;
+    }
+    if (scan_rc != 1 || count < 1 || count > SERIES_CAP) {
+        clear_stdin_line();
         return 0;
     }
-    vals[NODE_DSK] = v_dsk;
-    vals[NODE_NET] = v_net;
-    vals[NODE_API] = v_api;
 
-    for (i = 0; i < NODE_COUNT; i++) {
-        if (nodes[i].len >= SERIES_CAP || !isfinite(vals[i])) {
+    init_nodes(draft);
+    for (idx = 0; idx < count; idx++) {
+        scan_rc = scanf("%f %f %f", &v_dsk, &v_net, &v_api);
+        if (scan_rc == EOF) {
+            return -1;
+        }
+        if (scan_rc != 3 || !isfinite(v_dsk) || !isfinite(v_net) || !isfinite(v_api)) {
+            clear_stdin_line();
             return 0;
         }
+        draft[NODE_DSK].items[idx].tick = idx + 1;
+        draft[NODE_DSK].items[idx].value = v_dsk;
+        draft[NODE_DSK].len++;
+        draft[NODE_NET].items[idx].tick = idx + 1;
+        draft[NODE_NET].items[idx].value = v_net;
+        draft[NODE_NET].len++;
+        draft[NODE_API].items[idx].tick = idx + 1;
+        draft[NODE_API].items[idx].value = v_api;
+        draft[NODE_API].len++;
     }
-    for (i = 0; i < NODE_COUNT; i++) {
-        nodes[i].items[nodes[i].len].tick = tick;
-        nodes[i].items[nodes[i].len].value = vals[i];
-        nodes[i].len++;
+
+    for (idx = 0; idx < NODE_COUNT; idx++) {
+        nodes[idx] = draft[idx];
     }
+    *out_max_tick = count;
     return 1;
 }
 
@@ -577,22 +564,6 @@ int detect_incidents(const NodeSeries nodes[NODE_COUNT], int max_tick, Incident 
 }
 
 /*
- * Назначение: полный цикл расчета показателей, статусов и инцидентов по всем узлам.
- * Параметры: nodes - ряды; max_tick - отсчеты; step_k - шаг k;
- *            log_buf - журнал; out_inc_total - число инцидентов; out_err_total - ошибки.
- */
-void run_analysis(NodeSeries nodes[NODE_COUNT], int max_tick, int step_k,
-    Incident log_buf[], int* out_inc_total, int* out_err_total) {
-    int idx, err_sum = 0;
-
-    for (idx = 0; idx < NODE_COUNT; idx++) {
-        err_sum += process_node_series(&nodes[idx], step_k);
-    }
-    *out_err_total = err_sum;
-    *out_inc_total = detect_incidents(nodes, max_tick, log_buf);
-}
-
-/*
  * Назначение: текстовое представление статуса узла.
  * Параметры: st - код состояния NODE_*.
  * Возврат: строковая константа с названием состояния.
@@ -726,13 +697,21 @@ void render_incident_table(const Incident log_buf[], int inc_total) {
 }
 
 /*
- * Назначение: печать полного отчета по анализу (узлы, сводка по отсчетам, ошибки, журнал).
- * Параметры: nodes - ряды; max_tick - отсчеты; step_k - шаг k;
- *            log_buf - журнал; inc_total - число инцидентов; err_total - ошибки.
+ * Назначение: полный цикл расчета анализа, поиска инцидентов и печати отчета.
+ * Параметры: nodes - ряды; max_tick - число отсчетов; step_k - шаг k;
+ *            log_buf - журнал инцидентов; out_inc_total - число найденных инцидентов.
  */
-void render_analysis_report(const NodeSeries nodes[NODE_COUNT], int max_tick,
-    int step_k, const Incident log_buf[], int inc_total, int err_total) {
+void analyze_and_report(NodeSeries nodes[NODE_COUNT], int max_tick,
+    int step_k, Incident log_buf[], int* out_inc_total) {
     int idx, t, s0, s1, s2;
+    int err_total = 0;
+    int inc_total = 0;
+
+    for (idx = 0; idx < NODE_COUNT; idx++) {
+        err_total += process_node_series(&nodes[idx], step_k);
+    }
+    inc_total = detect_incidents(nodes, max_tick, log_buf);
+    *out_inc_total = inc_total;
 
     puts("\n====================================================================");
     printf("  ОТЧЕТ ПО АНАЛИЗУ ДИНАМИКИ  (отсчетов: %d, шаг сравнения k = %d)\n",
