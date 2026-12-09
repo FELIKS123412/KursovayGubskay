@@ -26,7 +26,7 @@
         <mxCell id="st_norm" value="STATE: НОРМА (0)" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#000000;strokeWidth=1.5;fillColor=#ffffff;fontFamily=Arial;fontSize=13;fontColor=#000000;" vertex="1" parent="1">
           <mxGeometry x="355" y="488" width="195" height="52" as="geometry"/>
         </mxCell>
-        <mxCell id="st_err" value="STATE: ОШИБКА (-1)&lt;br&gt;или НОРМА (i &lt; k)" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#000000;strokeWidth=1.5;fillColor=#ffffff;fontFamily=Arial;fontSize=13;fontColor=#000000;" vertex="1" parent="1">
+        <mxCell id="st_err" value="STATE: ОШИБКА (2)&lt;br&gt;или НОРМА (i &lt; k)" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#000000;strokeWidth=1.5;fillColor=#ffffff;fontFamily=Arial;fontSize=13;fontColor=#000000;" vertex="1" parent="1">
           <mxGeometry x="45" y="246" width="180" height="52" as="geometry"/>
         </mxCell>
         <mxCell id="inc" value="INCIDENT (правило большинства на отсчете t):&lt;br&gt;(S_DSK &amp;&amp; S_NET) || (S_DSK &amp;&amp; S_API) || (S_NET &amp;&amp; S_API)&lt;br&gt;Запись Incident{time, type, first, second}" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#000000;strokeWidth=1.5;fillColor=#ffffff;fontFamily=Arial;fontSize=13;fontColor=#000000;" vertex="1" parent="1">
