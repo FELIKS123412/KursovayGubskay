@@ -1,6 +1,6 @@
 ﻿/*
  * Губский Данил Максимович, группа бОТИ-261
- * Программа контроля облачной инфраструктуры (вариант 9, этап 2).
+ * Программа контроля облачной инфраструктуры (вариант 9, этап 3).
  */
 
 #ifdef _MSC_VER
@@ -10,6 +10,8 @@
 #include <stdio.h>
 #include <locale.h>
 #include <math.h>
+#include <string.h>
+#include <ctype.h>
 
 #define SERIES_CAP 100
 #define INCIDENT_CAP 100
@@ -26,6 +28,13 @@
 #define NODE_ANOMALY 1
 #define NODE_FAULT 2
 #define NODE_MISSING 3
+
+#define FILE_OK 0
+#define FILE_ERR_OPEN 1
+#define FILE_ERR_EMPTY 2
+#define FILE_ERR_FORMAT 3
+#define FILE_ERR_NODE 4
+#define FILE_ERR_OVERFLOW 5
 
 typedef struct {
     int tick;
@@ -50,6 +59,9 @@ typedef struct {
 
 /* Загружает 17 замеров варианта 9 в nodes; возвращает число отсчетов (5). */
 int fill_variant_preset(NodeSeries nodes[NODE_COUNT]);
+
+/* Читает записи K,T,X из файла filename в nodes и сортирует по tick; возвращает FILE_*. */
+int read_file_series(const char* filename, NodeSeries nodes[NODE_COUNT], int* out_max_tick);
 
 /* Считывает число отсчетов и тройки DSK NET API в nodes; возвращает 1 (ок), 0 (ошибка), -1 (EOF). */
 int read_manual_series(NodeSeries nodes[NODE_COUNT], int* out_max_tick);
@@ -78,6 +90,7 @@ void analyze_and_report(NodeSeries nodes[NODE_COUNT], int max_tick, int step_k, 
 int main(void) {
     NodeSeries nodes[NODE_COUNT] = { {"DSK"}, {"NET"}, {"API"} };
     Incident incident_log[INCIDENT_CAP];
+    char filename[256];
     int has_data = 0;
     int max_tick = 0;
     int step_k = 3;
@@ -94,9 +107,10 @@ int main(void) {
         printf("Режим: %s, отсчетов = %d, шаг k = %d\n",
             has_data ? "данные загружены" : "данных нет", max_tick, step_k);
         puts("1 - Загрузить контрольный набор варианта 9 (17 измерений)");
-        puts("2 - Ввести данные вручную");
-        puts("3 - Задать шаг сравнения k");
-        puts("4 - Выполнить расчёт и вывести отчёт");
+        puts("2 - Загрузить телеметрию из файла (формат: K,T,X)");
+        puts("3 - Ввести данные вручную");
+        puts("4 - Задать шаг сравнения k");
+        puts("5 - Выполнить расчёт и вывести отчёт");
         puts("0 - Выход");
         printf("> Выберите команду: ");
 
@@ -125,6 +139,39 @@ int main(void) {
             break;
 
         case 2:
+            printf("\nВведите имя файла (например, telemetry.txt): ");
+            if (scanf("%255s", filename) != 1) {
+                while ((ch = getchar()) != '\n' && ch != EOF) {}
+                puts("[!] Ошибка чтения имени файла.\n");
+                break;
+            }
+            rc = read_file_series(filename, nodes, &new_ticks);
+            if (rc == FILE_OK) {
+                max_tick = new_ticks;
+                has_data = 1;
+                printf("[OK] Файл '%s' загружен (отсчетов до %d):\n", filename, max_tick);
+                for (i = 0; i < NODE_COUNT; i++) {
+                    printf("  %s (%d): ", nodes[i].tag, nodes[i].len);
+                    for (j = 0; j < nodes[i].len; j++) {
+                        printf("[t=%d: %.2f] ", nodes[i].items[j].tick, nodes[i].items[j].value);
+                    }
+                    puts("");
+                }
+                puts("");
+            } else if (rc == FILE_ERR_OPEN) {
+                printf("[!] Не удалось открыть файл '%s'.\n\n", filename);
+            } else if (rc == FILE_ERR_EMPTY) {
+                puts("[!] Файл пуст — записей телеметрии не найдено.\n");
+            } else if (rc == FILE_ERR_NODE) {
+                puts("[!] Ошибка: в файле обнаружен неизвестный код компонента (ожидаются DSK, NET, API).\n");
+            } else if (rc == FILE_ERR_OVERFLOW) {
+                printf("[!] Ошибка: превышен лимит замеров на узел (%d).\n\n", SERIES_CAP);
+            } else {
+                puts("[!] Ошибка формата записи в файле (ожидается K,T,X через запятую).\n");
+            }
+            break;
+
+        case 3:
             printf("\nВведите число отсчетов (1..%d) и тройки (DSK NET API): ", SERIES_CAP);
             rc = read_manual_series(nodes, &new_ticks);
             if (rc == 1) {
@@ -138,7 +185,7 @@ int main(void) {
             }
             break;
 
-        case 3:
+        case 4:
             printf("\nВведите шаг k (1..%d): ", SERIES_CAP - 1);
             if (scanf("%d", &new_k) != 1) {
                 while ((ch = getchar()) != '\n' && ch != EOF) {}
@@ -151,9 +198,9 @@ int main(void) {
             }
             break;
 
-        case 4:
+        case 5:
             if (!has_data) {
-                puts("\n[!] Сначала загрузите данные (пункт 1 или 2).\n");
+                puts("\n[!] Сначала загрузите данные (пункт 1, 2 или 3).\n");
             } else {
                 analyze_and_report(nodes, max_tick, step_k, incident_log);
             }
@@ -164,7 +211,7 @@ int main(void) {
             break;
 
         default:
-            puts("\n[!] Неизвестная команда (введите 0..4).\n");
+            puts("\n[!] Неизвестная команда (введите 0..5).\n");
             break;
         }
     } while (cmd != 0);
@@ -193,6 +240,123 @@ int fill_variant_preset(NodeSeries nodes[NODE_COUNT]) {
         nodes[2].items[i].value = api_v[i];
     }
     return 5;
+}
+
+int read_file_series(const char* filename, NodeSeries nodes[NODE_COUNT], int* out_max_tick) {
+    FILE* fp;
+    NodeSeries draft[NODE_COUNT] = { {"DSK"}, {"NET"}, {"API"} };
+    Sample tmp;
+    char tag[16];
+    int ch, i, j, tick, node_idx;
+    int total = 0;
+    int need_next = 0;
+    int max_t = 0;
+    float val;
+
+    fp = fopen(filename, "r");
+    if (fp == NULL) {
+        return FILE_ERR_OPEN;
+    }
+
+    for (;;) {
+        while ((ch = fgetc(fp)) != EOF && isspace((unsigned char)ch)) {}
+        if (ch == EOF) {
+            break;
+        }
+        ungetc(ch, fp);
+
+        i = 0;
+        while ((ch = fgetc(fp)) != EOF && ch != ',' && !isspace((unsigned char)ch)) {
+            if (i < 15) {
+                tag[i++] = (char)ch;
+            }
+        }
+        tag[i] = '\0';
+        if (i == 0) {
+            fclose(fp);
+            return FILE_ERR_FORMAT;
+        }
+        while (ch != EOF && isspace((unsigned char)ch)) {
+            ch = fgetc(fp);
+        }
+        if (ch != ',') {
+            fclose(fp);
+            return FILE_ERR_FORMAT;
+        }
+
+        if (strcmp(tag, "DSK") == 0) {
+            node_idx = 0;
+        } else if (strcmp(tag, "NET") == 0) {
+            node_idx = 1;
+        } else if (strcmp(tag, "API") == 0) {
+            node_idx = 2;
+        } else {
+            fclose(fp);
+            return FILE_ERR_NODE;
+        }
+
+        if (fscanf(fp, "%d", &tick) != 1 || tick <= 0) {
+            fclose(fp);
+            return FILE_ERR_FORMAT;
+        }
+        while ((ch = fgetc(fp)) == ' ' || ch == '\t') {}
+        if (ch != ',') {
+            fclose(fp);
+            return FILE_ERR_FORMAT;
+        }
+
+        if (fscanf(fp, "%f", &val) != 1 || !isfinite(val)) {
+            fclose(fp);
+            return FILE_ERR_FORMAT;
+        }
+        while ((ch = fgetc(fp)) == ' ' || ch == '\t') {}
+        if (ch == ',') {
+            need_next = 1;
+        } else if (ch == '\n' || ch == '\r' || ch == EOF) {
+            need_next = 0;
+        } else {
+            fclose(fp);
+            return FILE_ERR_FORMAT;
+        }
+
+        if (draft[node_idx].len >= SERIES_CAP) {
+            fclose(fp);
+            return FILE_ERR_OVERFLOW;
+        }
+
+        draft[node_idx].items[draft[node_idx].len].tick = tick;
+        draft[node_idx].items[draft[node_idx].len].value = val;
+        draft[node_idx].len++;
+        if (tick > max_t) {
+            max_t = tick;
+        }
+        total++;
+    }
+
+    fclose(fp);
+
+    if (total == 0) {
+        return FILE_ERR_EMPTY;
+    }
+    if (need_next) {
+        return FILE_ERR_FORMAT;
+    }
+
+    for (node_idx = 0; node_idx < NODE_COUNT; node_idx++) {
+        for (i = 1; i < draft[node_idx].len; i++) {
+            tmp = draft[node_idx].items[i];
+            j = i - 1;
+            while (j >= 0 && draft[node_idx].items[j].tick > tmp.tick) {
+                draft[node_idx].items[j + 1] = draft[node_idx].items[j];
+                j--;
+            }
+            draft[node_idx].items[j + 1] = tmp;
+        }
+        nodes[node_idx] = draft[node_idx];
+    }
+
+    *out_max_tick = max_t;
+    return FILE_OK;
 }
 
 int read_manual_series(NodeSeries nodes[NODE_COUNT], int* out_max_tick) {
