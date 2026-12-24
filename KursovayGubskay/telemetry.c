@@ -1,223 +1,12 @@
-﻿/*
- * Губский Данил Максимович, группа бОТИ-261
- * Программа контроля облачной инфраструктуры (вариант 9, этап 3).
- */
-
-#ifdef _MSC_VER
+﻿#ifdef _MSC_VER
 #define _CRT_SECURE_NO_WARNINGS
 #endif
 
 #include <stdio.h>
-#include <locale.h>
 #include <math.h>
 #include <string.h>
 #include <ctype.h>
-
-#define SERIES_CAP 100
-#define INCIDENT_CAP 100
-#define NODE_COUNT 3
-#define ZERO_EPS 1e-6f
-
-#define CALC_VALID 0
-#define CALC_NO_PREV 1
-#define CALC_ZERO_DIV 2
-#define CALC_BAD_ARG 3
-#define CALC_NAN_VAL 4
-
-#define NODE_OK 0
-#define NODE_ANOMALY 1
-#define NODE_FAULT 2
-#define NODE_MISSING 3
-
-#define FILE_OK 0
-#define FILE_ERR_OPEN 1
-#define FILE_ERR_EMPTY 2
-#define FILE_ERR_FORMAT 3
-#define FILE_ERR_NODE 4
-#define FILE_ERR_OVERFLOW 5
-
-typedef struct {
-    int tick;
-    float value;
-    float q;
-    int code;
-    int status;
-} Sample;
-
-typedef struct {
-    const char* tag;
-    Sample items[SERIES_CAP];
-    int len;
-} NodeSeries;
-
-typedef struct {
-    int time;
-    int type;
-    int first;
-    int second;
-} Incident;
-
-/* Загружает 17 замеров варианта 9 в nodes; возвращает число отсчетов (5). */
-int fill_variant_preset(NodeSeries nodes[NODE_COUNT]);
-
-/* Читает записи K,T,X из файла filename в nodes и сортирует по tick; возвращает FILE_*. */
-int read_file_series(const char* filename, NodeSeries nodes[NODE_COUNT], int* out_max_tick);
-
-/* Считывает число отсчетов и тройки DSK NET API в nodes; возвращает 1 (ок), 0 (ошибка), -1 (EOF). */
-int read_manual_series(NodeSeries nodes[NODE_COUNT], int* out_max_tick);
-
-/* Вычисляет Q = ln(curr / prev) в *out_q с проверкой /0 и ln<=0; возвращает код CALC_*. */
-int evaluate_log_ratio(float curr_val, float prev_val, float* out_q);
-
-/* Классифицирует элемент pos по правилу локальной аномалии; возвращает NODE_*. */
-int classify_sample(const Sample items[], int pos, int len);
-
-/* Выполняет двухпроходный расчет ряда узла при шаге step_k; возвращает число ошибок формулы. */
-int process_node_series(NodeSeries* series, int step_k);
-
-/* Определяет сводное состояние узла на отсчете tick; возвращает NODE_*. */
-int node_status_at_tick(const NodeSeries* series, int tick);
-
-/* Проверяет правило большинства (>= 2 из 3 присутствующих узлов в аномалии); возвращает 1 или 0. */
-int majority_rule(int dsk_st, int net_st, int api_st);
-
-/* Собирает инциденты за 1..max_tick в log_buf; возвращает количество инцидентов. */
-int detect_incidents(const NodeSeries nodes[NODE_COUNT], int max_tick, Incident log_buf[]);
-
-/* Выполняет анализ по всем узлам при шаге step_k и выводит таблицы отчета. */
-void analyze_and_report(NodeSeries nodes[NODE_COUNT], int max_tick, int step_k, Incident log_buf[]);
-
-int main(void) {
-    NodeSeries nodes[NODE_COUNT] = { {"DSK"}, {"NET"}, {"API"} };
-    Incident incident_log[INCIDENT_CAP];
-    char filename[256];
-    int has_data = 0;
-    int max_tick = 0;
-    int step_k = 3;
-    int cmd = -1;
-    int scan_rc, new_k, new_ticks, rc, i, j, ch;
-
-    setlocale(LC_CTYPE, "RUS");
-
-    puts("Добро пожаловать в систему контроля облачной инфраструктуры (вариант 9)!");
-    puts("Программа предназначена для анализа телеметрии узлов DSK, NET и API,");
-    puts("расчёта показателя динамики Q[i] = ln(X[i] / X[i - k]) и выявления инцидентов.\n");
-
-    do {
-        printf("Режим: %s, отсчетов = %d, шаг k = %d\n",
-            has_data ? "данные загружены" : "данных нет", max_tick, step_k);
-        puts("1 - Загрузить контрольный набор варианта 9 (17 измерений)");
-        puts("2 - Загрузить телеметрию из файла (формат: K,T,X)");
-        puts("3 - Ввести данные вручную");
-        puts("4 - Задать шаг сравнения k");
-        puts("5 - Выполнить расчёт и вывести отчёт");
-        puts("0 - Выход");
-        printf("> Выберите команду: ");
-
-        scan_rc = scanf("%d", &cmd);
-        if (scan_rc == EOF) {
-            break;
-        }
-        if (scan_rc != 1) {
-            while ((ch = getchar()) != '\n' && ch != EOF) {}
-            cmd = -1;
-        }
-
-        switch (cmd) {
-        case 1:
-            max_tick = fill_variant_preset(nodes);
-            has_data = 1;
-            puts("\n[OK] Загружен контрольный набор варианта 9:");
-            for (i = 0; i < NODE_COUNT; i++) {
-                printf("  %s (%d): ", nodes[i].tag, nodes[i].len);
-                for (j = 0; j < nodes[i].len; j++) {
-                    printf("[t=%d: %.2f] ", nodes[i].items[j].tick, nodes[i].items[j].value);
-                }
-                puts("");
-            }
-            puts("");
-            break;
-
-        case 2:
-            printf("\nВведите имя файла (например, telemetry.txt): ");
-            if (scanf("%255s", filename) != 1) {
-                while ((ch = getchar()) != '\n' && ch != EOF) {}
-                puts("[!] Ошибка чтения имени файла.\n");
-                break;
-            }
-            rc = read_file_series(filename, nodes, &new_ticks);
-            if (rc == FILE_OK) {
-                max_tick = new_ticks;
-                has_data = 1;
-                printf("[OK] Файл '%s' загружен (отсчетов до %d):\n", filename, max_tick);
-                for (i = 0; i < NODE_COUNT; i++) {
-                    printf("  %s (%d): ", nodes[i].tag, nodes[i].len);
-                    for (j = 0; j < nodes[i].len; j++) {
-                        printf("[t=%d: %.2f] ", nodes[i].items[j].tick, nodes[i].items[j].value);
-                    }
-                    puts("");
-                }
-                puts("");
-            } else if (rc == FILE_ERR_OPEN) {
-                printf("[!] Не удалось открыть файл '%s'.\n\n", filename);
-            } else if (rc == FILE_ERR_EMPTY) {
-                puts("[!] Файл пуст — записей телеметрии не найдено.\n");
-            } else if (rc == FILE_ERR_NODE) {
-                puts("[!] Ошибка: в файле обнаружен неизвестный код компонента (ожидаются DSK, NET, API).\n");
-            } else if (rc == FILE_ERR_OVERFLOW) {
-                printf("[!] Ошибка: превышен лимит замеров на узел (%d).\n\n", SERIES_CAP);
-            } else {
-                puts("[!] Ошибка формата записи в файле (ожидается K,T,X через запятую).\n");
-            }
-            break;
-
-        case 3:
-            printf("\nВведите число отсчетов (1..%d) и тройки (DSK NET API): ", SERIES_CAP);
-            rc = read_manual_series(nodes, &new_ticks);
-            if (rc == 1) {
-                max_tick = new_ticks;
-                has_data = 1;
-                printf("[OK] Принято отсчетов: %d.\n\n", max_tick);
-            } else if (rc == 0) {
-                printf("[!] Ошибка ввода (нужно 1..%d отсчетов и по 3 числа).\n\n", SERIES_CAP);
-            } else {
-                puts("\n[!] Ввод прерван (EOF).\n");
-            }
-            break;
-
-        case 4:
-            printf("\nВведите шаг k (1..%d): ", SERIES_CAP - 1);
-            if (scanf("%d", &new_k) != 1) {
-                while ((ch = getchar()) != '\n' && ch != EOF) {}
-                puts("[!] Некорректный ввод.\n");
-            } else if (new_k < 1 || new_k >= SERIES_CAP) {
-                printf("[!] Шаг k должен быть от 1 до %d.\n\n", SERIES_CAP - 1);
-            } else {
-                step_k = new_k;
-                printf("[OK] Установлен шаг k = %d.\n\n", step_k);
-            }
-            break;
-
-        case 5:
-            if (!has_data) {
-                puts("\n[!] Сначала загрузите данные (пункт 1, 2 или 3).\n");
-            } else {
-                analyze_and_report(nodes, max_tick, step_k, incident_log);
-            }
-            break;
-
-        case 0:
-            puts("\nРабота программы завершена.");
-            break;
-
-        default:
-            puts("\n[!] Неизвестная команда (введите 0..5).\n");
-            break;
-        }
-    } while (cmd != 0);
-
-    return 0;
-}
+#include "telemetry.h"
 
 int fill_variant_preset(NodeSeries nodes[NODE_COUNT]) {
     const int dsk_t[7] = { 1, 2, 2, 3, 4, 4, 5 };
@@ -522,6 +311,19 @@ int detect_incidents(const NodeSeries nodes[NODE_COUNT], int max_tick, Incident 
         }
     }
     return total;
+}
+
+void print_raw_series(const NodeSeries nodes[NODE_COUNT]) {
+    int i, j;
+
+    for (i = 0; i < NODE_COUNT; i++) {
+        printf("  %s (%d): ", nodes[i].tag, nodes[i].len);
+        for (j = 0; j < nodes[i].len; j++) {
+            printf("[t=%d: %.2f] ", nodes[i].items[j].tick, nodes[i].items[j].value);
+        }
+        puts("");
+    }
+    puts("");
 }
 
 void analyze_and_report(NodeSeries nodes[NODE_COUNT], int max_tick, int step_k, Incident log_buf[]) {

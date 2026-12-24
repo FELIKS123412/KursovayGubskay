@@ -47,20 +47,30 @@ DSK,2,48.3,API,5,30.9,NET,1,55.6,DSK,5,52.9,NET,4,55.0,NET,3,57.0,DSK,3,46.5,DSK
 
 ![Блок-схема чтения файла КТ3](Kursach_KT3_FileSchema.png)
 
+### Блок-схема стабильной сортировки временных рядов по `tick`
+
+![Блок-схема сортировки временных рядов КТ3](Kursach_KT3_SortSchema.png)
+
 ### Общая блок-схема алгоритма программы
 
 ![Блок-схема алгоритма программы КТ3](Kursach_KT3_AlgSchema.png)
 
 ---
 
-## 2. Интеграция с расчётом без дублирования логики
+## 2. Модульная структура и интеграция без дублирования логики
 
-Данные, загруженные из файла через `read_file_series`, ложатся в тот же массив `NodeSeries nodes[3]` (`Sample`: `tick`, `value`, `q`, `code`, `status`), что и встроенный тестовый набор (`fill_variant_preset`) или ручной ввод (`read_manual_series`). Дальнейший анализ выполняется уже проверенными функциями без единого дублирования расчётной логики:
+Код программы разделён на три файла:
+
+- **[KursovayGubskay/telemetry.h](KursovayGubskay/telemetry.h)** — общие константы `#define` (`CALC_*`, `NODE_*`, `FILE_*`), структуры `Sample`, `NodeSeries`, `Incident` и прототипы функций;
+- **[KursovayGubskay/main.c](KursovayGubskay/main.c)** — точка входа `main()`, приветствие и цикл меню (`0..5`);
+- **[KursovayGubskay/telemetry.c](KursovayGubskay/telemetry.c)** — реализация загрузки данных (`fill_variant_preset`, `read_file_series`, `read_manual_series`), расчётов, контроля и отчётности.
+
+Данные, загруженные из [telemetry.txt](telemetry.txt) через `read_file_series`, ложатся в тот же массив `NodeSeries nodes[3]`, что и встроенный набор или ручной ввод. Дальнейший анализ выполняется уже проверенными функциями без дублирования логики:
 
 - `process_node_series` $\rightarrow$ `evaluate_log_ratio` (расчёт $Q$ с защитой от `/0`, $\ln \le 0$, `NaN`);
 - `classify_sample` (оценка локальной аномалии `CONTROL` $\rightarrow$ `STATE`);
 - `node_status_at_tick`, `majority_rule`, `detect_incidents` (поиск инцидентов и запись в `Incident { time, type, first, second }`);
-- `analyze_and_report` (итоговый расчёт и вывод таблиц).
+- `print_raw_series`, `analyze_and_report` (вывод загруженных рядов, таблиц расчёта и журнала инцидентов).
 
 ---
 
