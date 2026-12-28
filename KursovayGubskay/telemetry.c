@@ -5,7 +5,6 @@
 #include <stdio.h>
 #include <math.h>
 #include <string.h>
-#include <ctype.h>
 #include "telemetry.h"
 
 int fill_variant_preset(NodeSeries nodes[NODE_COUNT]) {
@@ -36,7 +35,8 @@ int read_file_series(const char* filename, NodeSeries nodes[NODE_COUNT], int* ou
     NodeSeries draft[NODE_COUNT] = { {"DSK"}, {"NET"}, {"API"} };
     Sample tmp;
     char tag[16];
-    int ch, i, j, tick, node_idx;
+    char comma[2];
+    int rc, i, j, tick, node_idx;
     int total = 0;
     int need_next = 0;
     int max_t = 0;
@@ -48,27 +48,11 @@ int read_file_series(const char* filename, NodeSeries nodes[NODE_COUNT], int* ou
     }
 
     for (;;) {
-        while ((ch = fgetc(fp)) != EOF && isspace((unsigned char)ch)) {}
-        if (ch == EOF) {
+        rc = fscanf(fp, " %15[^,\r\n\t ] , %d , %f", tag, &tick, &val);
+        if (rc == EOF) {
             break;
         }
-        ungetc(ch, fp);
-
-        i = 0;
-        while ((ch = fgetc(fp)) != EOF && ch != ',' && !isspace((unsigned char)ch)) {
-            if (i < 15) {
-                tag[i++] = (char)ch;
-            }
-        }
-        tag[i] = '\0';
-        if (i == 0) {
-            fclose(fp);
-            return FILE_ERR_FORMAT;
-        }
-        while (ch != EOF && isspace((unsigned char)ch)) {
-            ch = fgetc(fp);
-        }
-        if (ch != ',') {
+        if (rc != 3 || tick <= 0 || !isfinite(val)) {
             fclose(fp);
             return FILE_ERR_FORMAT;
         }
@@ -84,30 +68,6 @@ int read_file_series(const char* filename, NodeSeries nodes[NODE_COUNT], int* ou
             return FILE_ERR_NODE;
         }
 
-        if (fscanf(fp, "%d", &tick) != 1 || tick <= 0) {
-            fclose(fp);
-            return FILE_ERR_FORMAT;
-        }
-        while ((ch = fgetc(fp)) == ' ' || ch == '\t') {}
-        if (ch != ',') {
-            fclose(fp);
-            return FILE_ERR_FORMAT;
-        }
-
-        if (fscanf(fp, "%f", &val) != 1 || !isfinite(val)) {
-            fclose(fp);
-            return FILE_ERR_FORMAT;
-        }
-        while ((ch = fgetc(fp)) == ' ' || ch == '\t') {}
-        if (ch == ',') {
-            need_next = 1;
-        } else if (ch == '\n' || ch == '\r' || ch == EOF) {
-            need_next = 0;
-        } else {
-            fclose(fp);
-            return FILE_ERR_FORMAT;
-        }
-
         if (draft[node_idx].len >= SERIES_CAP) {
             fclose(fp);
             return FILE_ERR_OVERFLOW;
@@ -120,6 +80,10 @@ int read_file_series(const char* filename, NodeSeries nodes[NODE_COUNT], int* ou
             max_t = tick;
         }
         total++;
+
+        comma[0] = '\0';
+        fscanf(fp, " %1[,]", comma);
+        need_next = (comma[0] == ',');
     }
 
     fclose(fp);
