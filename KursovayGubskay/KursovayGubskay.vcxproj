@@ -133,6 +133,9 @@
     <ClCompile Include="main.c" />
     <ClCompile Include="telemetry.c" />
     <Text Include="telemetry.txt" />
+    <Text Include="empty.txt" />
+    <Text Include="bad_node.txt" />
+    <Text Include="bad_fmt.txt" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

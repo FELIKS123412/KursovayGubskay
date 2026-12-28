@@ -29,5 +29,14 @@
     <Text Include="telemetry.txt">
       <Filter>Файлы ресурсов</Filter>
     </Text>
+    <Text Include="empty.txt">
+      <Filter>Файлы ресурсов</Filter>
+    </Text>
+    <Text Include="bad_node.txt">
+      <Filter>Файлы ресурсов</Filter>
+    </Text>
+    <Text Include="bad_fmt.txt">
+      <Filter>Файлы ресурсов</Filter>
+    </Text>
   </ItemGroup>
 </Project>
